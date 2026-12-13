@@ -1,0 +1,10 @@
+version: 2
+ethernets:
+  enp1s0:
+    dhcp4: false
+    addresses: [{{ ci_runner_vm.ip }}/{{ ci_runner_vm.prefix }}]
+    routes:
+      - to: default
+        via: {{ ci_runner_vm.gateway }}
+    nameservers:
+      addresses: [{{ ci_runner_vm.gateway }}, 1.1.1.1]

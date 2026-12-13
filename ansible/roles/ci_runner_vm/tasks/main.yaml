@@ -1,0 +1,70 @@
+---
+- name: Provjeri da libvirt radi
+  ansible.builtin.command: virsh -c qemu:///system list --all --name
+  register: vm_list
+  changed_when: false
+
+- name: Provjeri da je libvirt mreza aktivna
+  ansible.builtin.command: "virsh -c qemu:///system net-info {{ ci_runner_vm.libvirt_network }}"
+  register: net_info
+  changed_when: false
+  failed_when: "'Active:         yes' not in net_info.stdout"
+
+- name: Preuzmi Ubuntu 24.04 cloud image
+  ansible.builtin.get_url:
+    url: "{{ ci_runner_vm.image_url }}"
+    dest: "{{ nvme_mount_point }}/iso/{{ ci_runner_vm.image_url | basename }}"
+    checksum: "sha256:{{ ci_runner_vm.image_checksum_url }}"
+    mode: "0644"
+  when: ci_runner_vm.name not in vm_list.stdout_lines
+
+- name: Direktorij za VM i cloud-init
+  ansible.builtin.file:
+    path: "{{ ci_runner_vm.disk_dir }}/{{ ci_runner_vm.name }}-cloudinit"
+    state: directory
+    mode: "0755"
+
+- name: Renderuj cloud-init fajlove
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ ci_runner_vm.disk_dir }}/{{ ci_runner_vm.name }}-cloudinit/{{ item }}"
+    mode: "0644"
+  loop:
+    - user-data
+    - meta-data
+    - network-config
+
+- name: Napravi disk VM-a iz cloud image-a
+  ansible.builtin.command: >-
+    qemu-img convert -O qcow2
+    {{ nvme_mount_point }}/iso/{{ ci_runner_vm.image_url | basename }}
+    {{ ci_runner_vm.disk_dir }}/{{ ci_runner_vm.name }}.qcow2
+  args:
+    creates: "{{ ci_runner_vm.disk_dir }}/{{ ci_runner_vm.name }}.qcow2"
+
+- name: Povecaj disk na zadatu velicinu
+  ansible.builtin.command: >-
+    qemu-img resize {{ ci_runner_vm.disk_dir }}/{{ ci_runner_vm.name }}.qcow2
+    {{ ci_runner_vm.disk_gb }}G
+  when: ci_runner_vm.name not in vm_list.stdout_lines
+  changed_when: true
+
+- name: Kreiraj i pokreni VM (cloud-init pri prvom bootu)
+  ansible.builtin.command: >-
+    virt-install --connect qemu:///system
+    --name {{ ci_runner_vm.name }}
+    --vcpus {{ ci_runner_vm.vcpus }}
+    --memory {{ ci_runner_vm.memory_mb }}
+    --disk path={{ ci_runner_vm.disk_dir }}/{{ ci_runner_vm.name }}.qcow2,bus=virtio
+    --network network={{ ci_runner_vm.libvirt_network }},model=virtio
+    --import --osinfo detect=on,require=off
+    --graphics none --noautoconsole --autostart
+    --cloud-init user-data={{ ci_runner_vm.disk_dir }}/{{ ci_runner_vm.name }}-cloudinit/user-data,meta-data={{ ci_runner_vm.disk_dir }}/{{ ci_runner_vm.name }}-cloudinit/meta-data,network-config={{ ci_runner_vm.disk_dir }}/{{ ci_runner_vm.name }}-cloudinit/network-config
+  when: ci_runner_vm.name not in vm_list.stdout_lines
+  changed_when: true
+
+- name: Osiguraj autostart i da VM radi
+  ansible.builtin.shell: |
+    virsh -c qemu:///system autostart {{ ci_runner_vm.name }}
+    virsh -c qemu:///system domstate {{ ci_runner_vm.name }} | grep -q running || virsh -c qemu:///system start {{ ci_runner_vm.name }}
+  changed_when: false

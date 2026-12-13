@@ -1,0 +1,18 @@
+# CI runner u zasebnoj VM.
+#
+# Prvi puta (token vrijedi ~1h, generise se neposredno prije):
+#   TOKEN=$(gh api -X POST repos/adnankurtovic/dirba/actions/runners/registration-token --jq .token)
+#   ansible-playbook playbooks/08_ci_runner.yaml --ask-become-pass -e ci_runner_token="$TOKEN"
+#
+# Kasnije (VM i runner vec postoje) token nije potreban.
+- name: Kreiraj CI runner VM na hostu
+  hosts: rocky_host
+  become: true
+  roles:
+    - ci_runner_vm
+
+- name: Podesi Docker i GitHub Actions runner u VM
+  hosts: ci_runners
+  become: true
+  roles:
+    - ci_runner

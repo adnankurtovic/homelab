@@ -72,3 +72,30 @@ vms:
     networks:
       - network: virbr-lan
       - network: default
+
+
+# --- CI runner (GitHub Actions self-hosted, u zasebnoj KVM VM) ---
+ci_runner_vm:
+  name: ci-runner
+  vcpus: 4
+  memory_mb: 8192
+  disk_gb: 60
+  disk_dir: "{{ nvme_mount_point }}/vms"
+  image_url: https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img
+  image_checksum_url: https://cloud-images.ubuntu.com/noble/current/SHA256SUMS
+  libvirt_network: default
+  # Staticna adresa u libvirt `default` mrezi (192.168.122.0/24, gw .1)
+  ip: 192.168.122.10
+  prefix: 24
+  gateway: 192.168.122.1
+  user: ci
+  ssh_public_key: "{{ lookup('ansible.builtin.file', '~/.ssh/homelab.pub') }}"
+
+ci_runner:
+  version: "2.339.0"
+  sha256: f0838d46be1acab720e7d01fdb60ff7b3b5b6c763c3de9d045aadfcbbb4a1599
+  dir: /opt/actions-runner
+  repo_url: https://github.com/adnankurtovic/dirba
+  name: homelab-ci
+  # NE dodavati `deploy`: ovaj runner nema pristup produkcijskim/staging secretima.
+  labels: ci
