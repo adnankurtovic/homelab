@@ -1,7 +1,7 @@
 ---
-- name: Instaliraj pakete (git, build alati, Docker + compose plugin)
+- name: Instaliraj pakete (git, build alati, Docker + compose i buildx plugin)
   ansible.builtin.apt:
-    name: [ca-certificates, curl, git, jq, unzip, build-essential, docker.io, docker-compose-v2]
+    name: [ca-certificates, curl, git, jq, unzip, build-essential, docker.io, docker-compose-v2, docker-buildx]
     update_cache: true
     state: present
 
