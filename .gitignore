@@ -1,0 +1,5 @@
+
+# Secrets
+secrets*.yaml
+*.vault
+.vault_pass
