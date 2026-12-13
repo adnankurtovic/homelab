@@ -1,8 +1,4 @@
 ---
-- name: Cekaj da VM postane dostupna (cloud-init)
-  ansible.builtin.wait_for_connection:
-    timeout: 300
-
 - name: Instaliraj pakete (git, build alati, Docker)
   ansible.builtin.apt:
     name: [ca-certificates, curl, git, jq, unzip, build-essential, docker.io]

@@ -85,6 +85,8 @@ ci_runner_vm:
   image_checksum_url: https://cloud-images.ubuntu.com/noble/current/SHA256SUMS
   libvirt_network: default
   # Staticna adresa u libvirt `default` mrezi (192.168.122.0/24, gw .1)
+  # Fiksna MAC: cloud-init bira sucelje po MAC-u (ime sucelja ovisi o tipu masine)
+  mac: "52:54:00:12:34:10"
   ip: 192.168.122.10
   prefix: 24
   gateway: 192.168.122.1
