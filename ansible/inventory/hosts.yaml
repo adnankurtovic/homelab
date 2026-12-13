@@ -3,10 +3,11 @@ all:
     rocky_host:
       ansible_user: adnan
       ansible_host: 192.168.0.182
-      ansible_ssh_pass: "Informatika25!"
+      ansible_ssh_private_key_file: ~/.ssh/homelab
       ansible_become: true
       ansible_become_method: sudo
-      ansible_become_pass: "Informatika25!"
+      # Sudo lozinka se NE drzi u repou. Koristi `--ask-become-pass`,
+      # ili ansible-vault (`-e @secrets.yaml --ask-vault-pass`), ili NOPASSWD sudoers.
   children:
     k8s_nodes:
       hosts:
