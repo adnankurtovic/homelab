@@ -56,7 +56,7 @@
     --vcpus {{ ci_runner_vm.vcpus }}
     --memory {{ ci_runner_vm.memory_mb }}
     --disk path={{ ci_runner_vm.disk_dir }}/{{ ci_runner_vm.name }}.qcow2,bus=virtio
-    --network network={{ ci_runner_vm.libvirt_network }},model=virtio
+    --network network={{ ci_runner_vm.libvirt_network }},model=virtio,mac={{ ci_runner_vm.mac }}
     --import --osinfo detect=on,require=off
     --graphics none --noautoconsole --autostart
     --cloud-init user-data={{ ci_runner_vm.disk_dir }}/{{ ci_runner_vm.name }}-cloudinit/user-data,meta-data={{ ci_runner_vm.disk_dir }}/{{ ci_runner_vm.name }}-cloudinit/meta-data,network-config={{ ci_runner_vm.disk_dir }}/{{ ci_runner_vm.name }}-cloudinit/network-config

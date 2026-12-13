@@ -14,5 +14,13 @@
 - name: Podesi Docker i GitHub Actions runner u VM
   hosts: ci_runners
   become: true
+  gather_facts: false
+  pre_tasks:
+    - name: Cekaj da VM postane dostupna (boot + cloud-init)
+      ansible.builtin.wait_for_connection:
+        delay: 10
+        timeout: 600
+    - name: Skupi facts
+      ansible.builtin.setup:
   roles:
     - ci_runner
