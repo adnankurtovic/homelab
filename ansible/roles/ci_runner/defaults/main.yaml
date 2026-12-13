@@ -1,0 +1,2 @@
+# Varijable su u group_vars/all.yaml (ci_runner.*)
+# ci_runner_token se salje s -e (registracijski token, ~1h vazenja).
