@@ -8,7 +8,19 @@ all:
       ansible_become_method: sudo
       # Sudo lozinka se NE drzi u repou. Koristi `--ask-become-pass`,
       # ili ansible-vault (`-e @secrets.yaml --ask-vault-pass`), ili NOPASSWD sudoers.
+    ci_vm:
+      ansible_host: 192.168.122.10
+      ansible_user: ci
+      ansible_ssh_private_key_file: ~/.ssh/homelab
+      ansible_become: true
+      # VM je iza hosta (libvirt NAT), pristup kroz jump host.
+      ansible_ssh_common_args: >-
+        -o ProxyJump=adnan@192.168.0.182
+        -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new
   children:
     k8s_nodes:
       hosts:
         rocky_host:
+    ci_runners:
+      hosts:
+        ci_vm:
