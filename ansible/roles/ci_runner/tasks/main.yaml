@@ -97,3 +97,31 @@
     hour: "3"
     minute: "30"
     job: "docker system prune -af --filter until=168h >/dev/null 2>&1"
+
+# Veliki upload iz VM-a (npr. logovi poslova na GitHub) zapinje kad su TSO/GSO/GRO
+# ukljuceni na virtio NIC-u iza libvirt NAT-a preko Wi-Fi-ja hosta: ~60-100 KB/s,
+# timeout 30 s, a runner tiho odbaci logove. Sa iskljucenim offloadom ~2 MB/s.
+- name: Iskljuci TSO/GSO/GRO na NIC-u VM-a (servis, prezivljava restart)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/nic-offload-off.service
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=Disable TSO/GSO/GRO on eth0 (stalled uploads behind libvirt NAT)
+      After=network-online.target
+      Wants=network-online.target
+
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      ExecStart=/usr/sbin/ethtool -K eth0 tso off gso off gro off
+
+      [Install]
+      WantedBy=multi-user.target
+
+- name: Omoguci i pokreni nic-offload-off servis
+  ansible.builtin.systemd:
+    name: nic-offload-off.service
+    daemon_reload: true
+    enabled: true
+    state: restarted
