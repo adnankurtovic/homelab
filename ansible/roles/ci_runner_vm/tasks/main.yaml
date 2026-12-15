@@ -68,3 +68,31 @@
     virsh -c qemu:///system autostart {{ ci_runner_vm.name }}
     virsh -c qemu:///system domstate {{ ci_runner_vm.name }} | grep -q running || virsh -c qemu:///system start {{ ci_runner_vm.name }}
   changed_when: false
+
+# Memorija vec postojece VM: promjena traje samo uz gasenje (setmaxmem ne radi na zivoj VM).
+- name: Procitaj trenutnu memoriju VM-a
+  ansible.builtin.shell: "virsh -c qemu:///system dominfo {{ ci_runner_vm.name }} | awk '/Max memory/{print $3}'"
+  register: vm_mem_kib
+  changed_when: false
+
+- name: Uskladi memoriju VM-a (gasi VM!)
+  when: (vm_mem_kib.stdout | int) != (ci_runner_vm.memory_mb * 1024)
+  block:
+    - name: Ugasi VM
+      ansible.builtin.command: "virsh -c qemu:///system shutdown {{ ci_runner_vm.name }}"
+      changed_when: true
+    - name: Cekaj da se ugasi
+      ansible.builtin.command: "virsh -c qemu:///system domstate {{ ci_runner_vm.name }}"
+      register: dom_state
+      until: "'shut off' in dom_state.stdout"
+      retries: 30
+      delay: 5
+      changed_when: false
+    - name: Postavi memoriju
+      ansible.builtin.shell: |
+        virsh -c qemu:///system setmaxmem {{ ci_runner_vm.name }} {{ ci_runner_vm.memory_mb * 1024 }} --config
+        virsh -c qemu:///system setmem {{ ci_runner_vm.name }} {{ ci_runner_vm.memory_mb * 1024 }} --config
+      changed_when: true
+    - name: Pokreni VM
+      ansible.builtin.command: "virsh -c qemu:///system start {{ ci_runner_vm.name }}"
+      changed_when: true
