@@ -1,0 +1,75 @@
+---
+# Jedan runner: korisnik, direktorij, registracija, systemd servis. Varijabla petlje: `runner`.
+- name: "{{ runner.name }}: korisnik (u docker grupi)"
+  ansible.builtin.user:
+    name: "{{ runner.user }}"
+    shell: /bin/bash
+    create_home: true
+    groups: docker
+    append: true
+
+- name: "{{ runner.name }}: direktorij"
+  ansible.builtin.file:
+    path: "{{ runner.dir }}"
+    state: directory
+    owner: "{{ runner.user }}"
+    group: "{{ runner.user }}"
+    mode: "0755"
+
+- name: "{{ runner.name }}: raspakuj runner"
+  ansible.builtin.unarchive:
+    src: "/tmp/actions-runner-{{ ci_runner.version }}.tar.gz"
+    dest: "{{ runner.dir }}"
+    remote_src: true
+    owner: "{{ runner.user }}"
+    group: "{{ runner.user }}"
+    creates: "{{ runner.dir }}/config.sh"
+
+- name: "{{ runner.name }}: sistemske zavisnosti"
+  ansible.builtin.command: ./bin/installdependencies.sh
+  args:
+    chdir: "{{ runner.dir }}"
+    creates: "{{ runner.dir }}/.deps-installed"
+  register: deps
+
+- name: "{{ runner.name }}: oznaci zavisnosti"
+  ansible.builtin.file:
+    path: "{{ runner.dir }}/.deps-installed"
+    state: touch
+    mode: "0644"
+  when: deps is changed
+
+- name: "{{ runner.name }}: registruj na GitHub"
+  ansible.builtin.command: >-
+    ./config.sh --unattended --replace
+    --url {{ ci_runner.repo_url }}
+    --token {{ ci_runner_token }}
+    --name {{ runner.name }}
+    --labels {{ runner.labels }}
+  args:
+    chdir: "{{ runner.dir }}"
+    creates: "{{ runner.dir }}/.runner"
+  become_user: "{{ runner.user }}"
+  become: true
+  no_log: true
+  when: ci_runner_token is defined
+
+- name: "{{ runner.name }}: provjeri registraciju"
+  ansible.builtin.stat:
+    path: "{{ runner.dir }}/.runner"
+  register: runner_cfg
+
+- name: "{{ runner.name }}: systemd servis"
+  ansible.builtin.command: "./svc.sh install {{ runner.user }}"
+  args:
+    chdir: "{{ runner.dir }}"
+    creates: "{{ runner.dir }}/.service"
+  when: runner_cfg.stat.exists
+
+- name: "{{ runner.name }}: pokreni servis"
+  ansible.builtin.shell: |
+    ./svc.sh status | grep -q "active (running)" || ./svc.sh start
+  args:
+    chdir: "{{ runner.dir }}"
+  changed_when: false
+  when: runner_cfg.stat.exists

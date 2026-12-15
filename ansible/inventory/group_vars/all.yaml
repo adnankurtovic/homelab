@@ -78,7 +78,7 @@ vms:
 ci_runner_vm:
   name: ci-runner
   vcpus: 4
-  memory_mb: 8192
+  memory_mb: 10240
   disk_gb: 60
   disk_dir: "{{ nvme_mount_point }}/vms"
   image_url: https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img
@@ -96,8 +96,17 @@ ci_runner_vm:
 ci_runner:
   version: "2.339.0"
   sha256: f0838d46be1acab720e7d01fdb60ff7b3b5b6c763c3de9d045aadfcbbb4a1599
-  dir: /opt/actions-runner
   repo_url: https://github.com/adnankurtovic/dirba
-  name: homelab-ci
-  # NE dodavati `deploy`: ovaj runner nema pristup produkcijskim/staging secretima.
-  labels: ci
+  # Svaki runner = vlastiti Linux korisnik, direktorij i systemd servis u istoj VM.
+  # Odvojeni su workspace, $HOME i ~/.docker (secreti deploy jobova ne leze uz CI), ali Docker daemon je
+  # zajednicki (grupa docker ~ root), pa to NIJE puna izolacija.
+  instances:
+    - name: homelab-ci
+      user: ci
+      dir: /opt/actions-runner
+      labels: ci
+    # Samo deploy: kroz njega prolaze PROD_SSH_KEY, GHCR_PAT i admin/smoke lozinke. NIKAD `ci` na istom runneru.
+    - name: homelab-deploy
+      user: deploy
+      dir: /opt/actions-runner-deploy
+      labels: deploy
