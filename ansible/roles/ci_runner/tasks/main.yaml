@@ -11,20 +11,6 @@
     state: started
     enabled: true
 
-- name: Runner korisnik je u docker grupi
-  ansible.builtin.user:
-    name: "{{ ci_runner_vm.user }}"
-    groups: docker
-    append: true
-
-- name: Direktorij runnera
-  ansible.builtin.file:
-    path: "{{ ci_runner.dir }}"
-    state: directory
-    owner: "{{ ci_runner_vm.user }}"
-    group: "{{ ci_runner_vm.user }}"
-    mode: "0755"
-
 - name: Preuzmi GitHub Actions runner
   ansible.builtin.get_url:
     url: "https://github.com/actions/runner/releases/download/v{{ ci_runner.version }}/actions-runner-linux-x64-{{ ci_runner.version }}.tar.gz"
@@ -32,63 +18,12 @@
     checksum: "sha256:{{ ci_runner.sha256 }}"
     mode: "0644"
 
-- name: Raspakuj runner
-  ansible.builtin.unarchive:
-    src: "/tmp/actions-runner-{{ ci_runner.version }}.tar.gz"
-    dest: "{{ ci_runner.dir }}"
-    remote_src: true
-    owner: "{{ ci_runner_vm.user }}"
-    group: "{{ ci_runner_vm.user }}"
-    creates: "{{ ci_runner.dir }}/config.sh"
-
-- name: Instaliraj sistemske zavisnosti runnera
-  ansible.builtin.command: ./bin/installdependencies.sh
-  args:
-    chdir: "{{ ci_runner.dir }}"
-    creates: "{{ ci_runner.dir }}/.deps-installed"
-  register: deps
-
-- name: Oznaci da su zavisnosti instalirane
-  ansible.builtin.file:
-    path: "{{ ci_runner.dir }}/.deps-installed"
-    state: touch
-    mode: "0644"
-  when: deps is changed
-
-- name: Registruj runner na GitHub
-  ansible.builtin.command: >-
-    ./config.sh --unattended --replace
-    --url {{ ci_runner.repo_url }}
-    --token {{ ci_runner_token }}
-    --name {{ ci_runner.name }}
-    --labels {{ ci_runner.labels }}
-  args:
-    chdir: "{{ ci_runner.dir }}"
-    creates: "{{ ci_runner.dir }}/.runner"
-  become_user: "{{ ci_runner_vm.user }}"
-  become: true
-  no_log: true
-  when: ci_runner_token is defined
-
-- name: Provjeri da je runner registrovan
-  ansible.builtin.stat:
-    path: "{{ ci_runner.dir }}/.runner"
-  register: runner_cfg
-
-- name: Instaliraj systemd servis runnera
-  ansible.builtin.command: "./svc.sh install {{ ci_runner_vm.user }}"
-  args:
-    chdir: "{{ ci_runner.dir }}"
-    creates: "{{ ci_runner.dir }}/.service"
-  when: runner_cfg.stat.exists
-
-- name: Pokreni servis runnera
-  ansible.builtin.shell: |
-    ./svc.sh status | grep -q "active (running)" || ./svc.sh start
-  args:
-    chdir: "{{ ci_runner.dir }}"
-  changed_when: false
-  when: runner_cfg.stat.exists
+- name: Podesi svaki runner
+  ansible.builtin.include_tasks: instance.yaml
+  loop: "{{ ci_runner.instances }}"
+  loop_control:
+    loop_var: runner
+    label: "{{ runner.name }}"
 
 - name: Sedmicno ciscenje Docker slika i cachea
   ansible.builtin.cron:
